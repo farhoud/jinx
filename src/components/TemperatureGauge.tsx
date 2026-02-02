@@ -1,168 +1,221 @@
 import React from "react"
-import { View, StyleProp, ViewStyle, TextStyle } from "react-native"
+import { View, StyleProp, ViewStyle, Text as RNText, TextStyle } from "react-native"
+import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop } from "react-native-svg"
 
-import { useAppTheme } from "@/theme/context"
-import type { ThemedStyle } from "@/theme/types"
 import { Card } from "./Card"
 import { Text } from "./Text"
 
 interface TemperatureGaugeProps {
-  /**
-   * Current temperature value.
-   */
   currentTemperature: number
-  /**
-   * High boundary temperature.
-   */
   highBoundary: number
-  /**
-   * Low boundary temperature.
-   */
   lowBoundary: number
-  /**
-   * Condition: ABOVE_HIGH or BELOW_LOW.
-   */
   condition: "ABOVE_HIGH" | "BELOW_LOW"
-  /**
-   * Optional style override for the container.
-   */
   style?: StyleProp<ViewStyle>
 }
 
-const TemperatureGauge: React.FC<TemperatureGaugeProps> = ({
+const GAUGE_SIZE = 280
+const RADIUS = 120
+const MAX_TEMP = 100
+
+export const TemperatureGauge: React.FC<TemperatureGaugeProps> = ({
   currentTemperature,
   highBoundary,
   lowBoundary,
-  condition,
   style,
 }) => {
-  const { themed, theme } = useAppTheme()
+  const temp = currentTemperature
 
-  const range = highBoundary - lowBoundary
-  const position = Math.min(100, Math.max(0, ((currentTemperature - lowBoundary) / range) * 100))
+  const normalized = Math.max(0, Math.min(100, (temp / MAX_TEMP) * 100))
+  const rotation = 135 + (270 * normalized) / 100
 
-  const isOutOfBounds =
-    (condition === "ABOVE_HIGH" && currentTemperature > highBoundary) ||
-    (condition === "BELOW_LOW" && currentTemperature < lowBoundary)
+  const isBelowLow = temp < lowBoundary
+  const isAboveHigh = temp > highBoundary
+
+  let statusText = "Optimal"
+  let statusColor = "#388E3C"
+
+  if (isBelowLow) {
+    statusText = "Too Cold!"
+    statusColor = "#29B6F6"
+  } else if (isAboveHigh) {
+    statusText = "Too Hot!"
+    statusColor = "#E53935"
+  }
+
+  const tempColor = isBelowLow ? "#29B6F6" : isAboveHigh ? "#E53935" : "#333"
+
+  const centerX = GAUGE_SIZE / 2
+  const centerY = GAUGE_SIZE / 2
+
+  const createArc = (startPct: number, endPct: number) => {
+    const startAngle = 135
+    const totalAngle = 270
+    const startA = startAngle + (totalAngle * startPct) / 100
+    const endA = startAngle + (totalAngle * endPct) / 100
+    const startR = (startA * Math.PI) / 180
+    const endR = (endA * Math.PI) / 180
+    const x1 = centerX + RADIUS * Math.cos(startR)
+    const y1 = centerY + RADIUS * Math.sin(startR)
+    const x2 = centerX + RADIUS * Math.cos(endR)
+    const y2 = centerY + RADIUS * Math.sin(endR)
+    return `M ${x1} ${y1} A ${RADIUS} ${RADIUS} 0 0 1 ${x2} ${y2}`
+  }
+
+  const needleX = centerX + (RADIUS - 20) * Math.cos((rotation * Math.PI) / 180)
+  const needleY = centerY + (RADIUS - 20) * Math.sin((rotation * Math.PI) / 180)
+
+  const lowPct = (lowBoundary / MAX_TEMP) * 100
+  const highPct = (highBoundary / MAX_TEMP) * 100
+
+  const gaugeContent = (
+    <View style={$gaugeContainer}>
+      <Svg width={GAUGE_SIZE} height={GAUGE_SIZE}>
+        <Defs>
+          <LinearGradient id="coldGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#29B6F6" />
+            <Stop offset="100%" stopColor="#0288D1" />
+          </LinearGradient>
+          <LinearGradient id="optimalGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#81C784" />
+            <Stop offset="100%" stopColor="#388E3C" />
+          </LinearGradient>
+          <LinearGradient id="hotGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#EF5350" />
+            <Stop offset="100%" stopColor="#C62828" />
+          </LinearGradient>
+        </Defs>
+
+        <Circle
+          cx={centerX}
+          cy={centerY}
+          r={RADIUS + 8}
+          fill="none"
+          stroke="#DDD"
+          strokeWidth={3}
+        />
+
+        <Path d={createArc(0, lowPct)} stroke="url(#coldGradient)" strokeWidth={18} fill="none" />
+        <Path
+          d={createArc(lowPct, highPct)}
+          stroke="url(#optimalGradient)"
+          strokeWidth={18}
+          fill="none"
+        />
+        <Path d={createArc(highPct, 100)} stroke="url(#hotGradient)" strokeWidth={18} fill="none" />
+
+        <Line
+          x1={centerX}
+          y1={centerY}
+          x2={needleX}
+          y2={needleY}
+          stroke="#222"
+          strokeWidth={8}
+          strokeLinecap="round"
+        />
+        <Line
+          x1={centerX}
+          y1={centerY}
+          x2={needleX}
+          y2={needleY}
+          stroke="#555"
+          strokeWidth={5}
+          strokeLinecap="round"
+        />
+
+        <Circle cx={centerX} cy={centerY} r={12} fill="#444" />
+        <Circle cx={centerX} cy={centerY} r={8} fill="#777" />
+      </Svg>
+
+      <View style={$tempDisplay}>
+        <RNText style={[$tempText, { color: tempColor }]}>{temp.toFixed(1)}°C</RNText>
+        <RNText style={[$statusText, { color: statusColor }]}>{statusText}</RNText>
+      </View>
+
+      <View style={$legend}>
+        <View style={$legendItem}>
+          <View style={[$legendDot, { backgroundColor: "#29B6F6" }]} />
+          <Text text="Too Cold" style={$legendLabel} />
+        </View>
+        <View style={$legendItem}>
+          <View style={[$legendDot, { backgroundColor: "#388E3C" }]} />
+          <Text text="Optimal" style={$legendLabel} />
+        </View>
+        <View style={$legendItem}>
+          <View style={[$legendDot, { backgroundColor: "#C62828" }]} />
+          <Text text="Too Hot" style={$legendLabel} />
+        </View>
+      </View>
+
+      <View style={$bounds}>
+        <Text text="0°" style={$boundLabel} />
+        <Text text={`${lowBoundary}°`} style={$boundLabel} />
+        <Text text={`${highBoundary}°`} style={$boundLabel} />
+        <Text text={`${MAX_TEMP}°`} style={$boundLabel} />
+      </View>
+    </View>
+  )
 
   return (
     <Card
-      style={themed([$container, style])}
-      heading={`Boundary: ${lowBoundary}°C - ${highBoundary}°C`}
-      content={`Condition: ${condition.replace("_", " ").toLowerCase()}`}
-      ContentComponent={
-        <View>
-          <Text text={`Current: ${currentTemperature}°C`} style={themed($currentText)} />
-          <View style={themed($gaugeContainer)}>
-            <View style={themed($gaugeBar)}>
-              {/* Low section (red) */}
-              <View style={themed([$gaugeSection, $lowSection])} />
-              {/* Mid section (green) */}
-              <View style={themed([$gaugeSection, $midSection])} />
-              {/* High section (red) */}
-              <View style={themed([$gaugeSection, $highSection])} />
-              {/* Indicator */}
-              <View
-                style={[
-                  themed($indicator),
-                  {
-                    left: `${position}%`,
-                    backgroundColor: isOutOfBounds
-                      ? theme.colors.palette.angry500
-                      : theme.colors.palette.neutral900,
-                  },
-                ]}
-              />
-            </View>
-            <View style={themed($markers)}>
-              <Text text={`${lowBoundary}°`} style={themed($markerText)} />
-              <Text text={`${highBoundary}°`} style={themed([$markerText, $highMarker])} />
-            </View>
-          </View>
-          {isOutOfBounds && <Text text="Out of bounds!" style={themed($warningText)} />}
-        </View>
-      }
+      style={style}
+      heading={`${lowBoundary}°C - ${highBoundary}°C`}
+      ContentComponent={gaugeContent}
     />
   )
 }
 
-const $container: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  margin: spacing.md,
-})
-
-const $currentText: ThemedStyle<TextStyle> = ({ spacing }) => ({
-  marginBottom: spacing.sm,
-  textAlign: "center",
-})
-
-const $gaugeContainer: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  marginVertical: spacing.sm,
+const $gaugeContainer: ViewStyle = {
   alignItems: "center",
-})
+  paddingVertical: 16,
+}
 
-const $gaugeBar: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  height: 24,
-  width: "100%",
-  backgroundColor: "transparent",
-  borderWidth: 2,
-  borderColor: "gray",
-  borderRadius: spacing.xs,
-  overflow: "visible",
-  position: "relative",
+const $tempDisplay: ViewStyle = {
+  alignItems: "center",
+  marginBottom: 16,
+}
+
+const $tempText: TextStyle = {
+  fontSize: 48,
+  fontWeight: "bold",
+  fontFamily: "monospace",
+}
+
+const $statusText: TextStyle = {
+  fontSize: 20,
+  fontWeight: "600",
+  marginTop: 6,
+}
+
+const $legend: ViewStyle = {
   flexDirection: "row",
-})
+  justifyContent: "center",
+  gap: 24,
+  marginBottom: 16,
+}
 
-const $gaugeSection: ThemedStyle<ViewStyle> = () => ({
-  flex: 1,
-  height: "100%",
-})
+const $legendItem: ViewStyle = {
+  flexDirection: "row",
+  alignItems: "center",
+}
 
-const $lowSection: ThemedStyle<ViewStyle> = ({ colors }) => ({
-  backgroundColor: colors.palette.angry500,
-  borderTopLeftRadius: 4,
-  borderBottomLeftRadius: 4,
-})
+const $legendDot: ViewStyle = {
+  width: 18,
+  height: 18,
+  borderRadius: 9,
+  marginRight: 6,
+}
 
-const $midSection: ThemedStyle<ViewStyle> = ({ colors }) => ({
-  backgroundColor: colors.palette.secondary500,
-})
+const $legendLabel: TextStyle = {
+  fontSize: 16,
+}
 
-const $highSection: ThemedStyle<ViewStyle> = ({ colors }) => ({
-  backgroundColor: colors.palette.angry500,
-  borderTopRightRadius: 4,
-  borderBottomRightRadius: 4,
-})
-
-const $indicator: ThemedStyle<ViewStyle> = ({ spacing }) => ({
-  position: "absolute",
-  top: -spacing.xs,
-  width: 4,
-  height: 24 + spacing.xs * 2,
-  borderRadius: 2,
-  transform: [{ translateX: -2 }],
-})
-
-const $markers: ThemedStyle<ViewStyle> = ({ spacing }) => ({
+const $bounds: ViewStyle = {
   flexDirection: "row",
   justifyContent: "space-between",
-  width: "100%",
-  marginTop: spacing.xs,
-})
+  width: "85%",
+}
 
-const $markerText: ThemedStyle<TextStyle> = ({ colors }) => ({
-  fontSize: 12,
-  color: colors.textDim,
-})
-
-const $highMarker: ThemedStyle<TextStyle> = () => ({
-  textAlign: "right",
-})
-
-const $warningText: ThemedStyle<TextStyle> = ({ colors, spacing }) => ({
-  color: colors.palette.angry500,
-  textAlign: "center",
-  marginTop: spacing.sm,
-  fontWeight: "bold",
-})
-
-export { TemperatureGauge }
+const $boundLabel: TextStyle = {
+  fontSize: 16,
+  fontWeight: "600",
+}

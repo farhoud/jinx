@@ -1,7 +1,15 @@
-import { createContext, useContext, useState, useEffect, useRef, useReducer } from "react"
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  useReducer,
+  useCallback,
+} from "react"
 import { Alert } from "react-native"
+import { useAudioPlayer } from "expo-audio"
 import { useRouter } from "expo-router"
-import { Audio } from "expo-av"
 
 import { useTemperatureDevice } from "@/context/TemperatureDeviceContext"
 import {
@@ -13,7 +21,6 @@ import {
   BoundaryTrigger,
   EventState,
   EventStates,
-  EventStatus,
 } from "@/types/recipeTypes"
 import { loadRecipes } from "@/utils/storage/recipeStorage"
 
@@ -124,39 +131,25 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [eventStates, dispatch] = useReducer(eventReducer, new Map())
   const { temperatureReading: currentTemp } = useTemperatureDevice()
 
-  const [alarmSound, setAlarmSound] = useState<Audio.Sound | null>(null)
-  const [reminderSound, setReminderSound] = useState<Audio.Sound | null>(null)
+  const alarmPlayer = useAudioPlayer(require("assets/alarm.wav"))
+  const reminderPlayer = useAudioPlayer(require("assets/reminder.wav"))
 
   const timersRef = useRef<number[]>([])
   const intervalTimersRef = useRef<number[]>([])
   const lastEventFireRef = useRef<Map<string, number>>(new Map())
 
-  // Load sound files
-  useEffect(() => {
-    const loadSounds = async () => {
-      try {
-        const { sound: alarm } = await Audio.Sound.createAsync(require("assets/alarm.wav"))
-        setAlarmSound(alarm)
-        const { sound: reminder } = await Audio.Sound.createAsync(require("assets/reminder.wav"))
-        setReminderSound(reminder)
-      } catch (error) {
-        console.error("Failed to load sounds:", error)
+  const playEventSound = useCallback(
+    (event: RecipeEvent) => {
+      if (event.notification.type === "CRITICAL_DIALOG") {
+        alarmPlayer.seekTo(0)
+        alarmPlayer.play()
+      } else if (event.notification.type === "SOFT_REMINDER") {
+        reminderPlayer.seekTo(0)
+        reminderPlayer.play()
       }
-    }
-    loadSounds()
-    return () => {
-      alarmSound?.unloadAsync()
-      reminderSound?.unloadAsync()
-    }
-  }, [])
-
-  const playEventSound = (event: RecipeEvent) => {
-    if (event.notification.type === "CRITICAL_DIALOG") {
-      alarmSound?.replayAsync()
-    } else if (event.notification.type === "SOFT_REMINDER") {
-      reminderSound?.replayAsync()
-    }
-  }
+    },
+    [alarmPlayer, reminderPlayer],
+  )
 
   const editRecipe = (recipeId: string) => {
     router.push({ pathname: "/recipe-editor", params: { recipeId } })
@@ -170,7 +163,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         style: "destructive",
         onPress: () => {
           deleteRecipe(recipeId)
-          setRecipes(loadRecipes()) // Refresh the list
+          setRecipes(loadRecipes())
         },
       },
     ])
@@ -224,13 +217,11 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const { trigger } = event
       switch (trigger.type) {
         case "TEMPERATURE_TARGET":
-          // Monitor temp continuously
           break
         case "TIME_INTERVAL":
           setupTimeIntervalTrigger(trigger, event)
           break
         case "BOUNDARY_VIOLATION":
-          // Monitor temp continuously
           break
         case "TIME_ELAPSED":
           const elapsedTimer = setTimeout(
@@ -300,9 +291,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     intervalTimersRef.current = []
   }
 
-  // Monitor temperature-based triggers
   useEffect(() => {
-    console.log("calling too many times")
     if (!isBrewing || !currentRecipe || !currentTemp) return
 
     const currentStep = currentRecipe.steps[currentStepIndex]
@@ -333,7 +322,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ) {
             shouldFire = true
           }
-          // Deactivate if condition no longer met
           if (isActive && !shouldFire) {
             shouldDeactivate = true
           }
@@ -348,16 +336,13 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ) {
             shouldFire = true
           }
-          // Deactivate if condition no longer met
           if (isActive && !shouldFire) {
             shouldDeactivate = true
           }
           break
-        // Time-based events (TIME_INTERVAL, TIME_ELAPSED) are handled separately and stay active once triggered
       }
 
       if (shouldFire && timeSinceLastFire >= 60000) {
-        // Prevent refiring within 1 minute
         lastEventFireRef.current.set(eventKey, now)
         dispatch({ type: "ACTIVATE_EVENT", eventId: event.eventId })
         playEventSound(event)
@@ -367,11 +352,10 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         dispatch({ type: "DEACTIVATE_EVENT", eventId: event.eventId })
       }
     })
-  }, [currentTemp, currentStepIndex, isBrewing, currentRecipe, eventStates])
+  }, [currentTemp, currentStepIndex, isBrewing, currentRecipe, eventStates, playEventSound])
 
-  useEffect(() => { })
+  useEffect(() => {})
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => clearAllTimers()
   }, [])

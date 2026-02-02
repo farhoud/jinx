@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from "react"
 import { View, ViewStyle } from "react-native"
+import { useKeepAwake } from "expo-keep-awake"
 import { useRouter } from "expo-router"
 
 import { Button } from "@/components/Button"
-import { StepCard } from "@/components/StepCard"
+import { DeviceConnectionStatus } from "@/components/DeviceConnectionStatus"
 import { PressableIcon } from "@/components/Icon"
 import { Screen } from "@/components/Screen"
+import { StepCard } from "@/components/StepCard"
 import { TemperatureChart } from "@/components/TemperatureChart"
 import { TemperatureGauge } from "@/components/TemperatureGauge"
 import { TemperatureProgressBar } from "@/components/TemperatureProgressBar"
@@ -14,13 +16,13 @@ import { TimeIntervalProgress } from "@/components/TimeIntervalProgress"
 import { useRecipe } from "@/context/RecipeContext"
 import { useTemperatureDevice } from "@/context/TemperatureDeviceContext"
 import { useAppTheme } from "@/theme/context"
-import { DeviceConnectionStatus } from "@/components/DeviceConnectionStatus"
-import type { ThemedStyle } from "@/theme/types"
 import { spacing } from "@/theme/spacing"
+import type { ThemedStyle } from "@/theme/types"
 
 export default function BrewingScreen() {
   const router = useRouter()
   const { themed } = useAppTheme()
+  useKeepAwake()
   const {
     currentRecipe,
     currentStepIndex,
@@ -34,6 +36,7 @@ export default function BrewingScreen() {
   } = useRecipe()
   const { temperatureReading } = useTemperatureDevice()
   const [viewingStepIndex, setViewingStepIndex] = useState(currentStepIndex)
+  const [currentElapsedMinutes, setCurrentElapsedMinutes] = useState(0)
 
   const eventData = useMemo(() => {
     if (!currentRecipe)
@@ -121,6 +124,21 @@ export default function BrewingScreen() {
     setViewingStepIndex(currentStepIndex)
   }, [currentStepIndex])
 
+  useEffect(() => {
+    if (!isBrewing || !stepStartTime) {
+      setCurrentElapsedMinutes(0)
+      return
+    }
+
+    const updateElapsed = () => {
+      setCurrentElapsedMinutes((Date.now() - stepStartTime) / (1000 * 60))
+    }
+
+    updateElapsed()
+    const interval = setInterval(updateElapsed, 1000)
+    return () => clearInterval(interval)
+  }, [isBrewing, stepStartTime])
+
   const handleStart = () => {
     startBrewing()
   }
@@ -139,9 +157,6 @@ export default function BrewingScreen() {
 
   const viewingStep = currentRecipe.steps[viewingStepIndex]
   const currentStep = currentRecipe.steps[currentStepIndex]
-
-  const currentElapsedMinutes =
-    isBrewing && stepStartTime ? (Date.now() - stepStartTime) / (1000 * 60) : 0
 
   return (
     <Screen
@@ -239,7 +254,7 @@ const $menuIcon: ThemedStyle<ViewStyle> = ({ spacing }) => ({
 
 const $connectionStatus: ThemedStyle<ViewStyle> = () => ({
   alignSelf: "flex-end",
-  padding: spacing.sm
+  padding: spacing.sm,
 })
 
 const $startButton: ThemedStyle<ViewStyle> = ({ spacing }) => ({

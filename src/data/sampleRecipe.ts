@@ -10,7 +10,6 @@ export const sampleRecipe: Recipe = {
     {
       stepId: "STEP_HEAT_WATER",
       name: "Heating Water",
-      durationMinutes: 0,
       events: [
         {
           eventId: "EVT_PUT_BREWING_BACK",
@@ -41,28 +40,16 @@ export const sampleRecipe: Recipe = {
     {
       stepId: "STEP_MASHING",
       name: "Mashing",
-      durationMinutes: 70,
       events: [
         {
-          eventId: "EVT_WATER_SUPPLIMENT",
+          eventId: "EVT__SUPPLIMENT",
           trigger: {
             type: "TIME_ELAPSED",
             valueMinutes: 1,
           },
           notification: {
             type: "SOFT_REMINDER",
-            message: "Controll PH and add water suppliments",
-          },
-        },
-        {
-          eventId: "EVT_ADD_ENZYME",
-          trigger: {
-            type: "TIME_ELAPSED",
-            valueMinutes: 5,
-          },
-          notification: {
-            type: "SOFT_REMINDER",
-            message: "Controll PH and add water suppliments",
+            message: "add suppliments",
           },
         },
         {
@@ -94,7 +81,7 @@ export const sampleRecipe: Recipe = {
           trigger: {
             type: "BOUNDARY_VIOLATION",
             condition: "ABOVE_HIGH",
-            valueC: 68.5,
+            valueC: 68,
           },
           notification: {
             type: "CRITICAL_DIALOG",
@@ -106,7 +93,7 @@ export const sampleRecipe: Recipe = {
           trigger: {
             type: "BOUNDARY_VIOLATION",
             condition: "BELOW_LOW",
-            valueC: 65.5,
+            valueC: 64,
           },
           notification: {
             type: "CRITICAL_DIALOG",
@@ -117,7 +104,7 @@ export const sampleRecipe: Recipe = {
           eventId: "EVT_MASH_END",
           trigger: {
             type: "TIME_ELAPSED",
-            valueMinutes: 70,
+            valueMinutes: 60,
           },
           notification: {
             type: "SOFT_REMINDER",
@@ -128,16 +115,15 @@ export const sampleRecipe: Recipe = {
     },
     // Step 3: Boiling
     {
-      stepId: "STEP_COOLING",
-      name: "Cooling",
-      durationMinutes: 0,
+      stepId: "STEP_BOILING",
+      name: "boiling",
       events: [
         {
           eventId: "EVT_BOIL_START_CONFIRM",
           trigger: {
             type: "TEMPERATURE_TARGET",
-            condition: "REACHED_OR_EXCEEDED",
-            valueC: 100,
+            condition: "REACHED_OR_BELOW",
+            valueC: 95,
           },
           notification: {
             type: "SOFT_REMINDER",
@@ -149,24 +135,45 @@ export const sampleRecipe: Recipe = {
     {
       stepId: "STEP_MASHING",
       name: "Mashing",
-      durationMinutes: 70,
       events: [
         {
-          eventId: "EVT_HOPS_60MIN",
+          eventId: "EVT_HOPS_0MIN",
           trigger: {
             type: "TIME_ELAPSED",
             valueMinutes: 0,
           },
           notification: {
             type: "SOFT_REMINDER",
-            message: "Time for Bittering Hops!",
+            message: "Time for mangom Hops!",
+          },
+        },
+        {
+          eventId: "EVT_HOPS_55MIN",
+          trigger: {
+            type: "TIME_ELAPSED",
+            valueMinutes: 55,
+          },
+          notification: {
+            type: "SOFT_REMINDER",
+            message: "Time for half of Mitterlfrug Hop + protoflak + koila!",
+          },
+        },
+        {
+          eventId: "EVT_Cooler",
+          trigger: {
+            type: "TIME_ELAPSED",
+            valueMinutes: 60,
+          },
+          notification: {
+            type: "SOFT_REMINDER",
+            message: "insert cooler",
           },
         },
         {
           eventId: "EVT_BOIL_END",
           trigger: {
             type: "TIME_ELAPSED",
-            valueMinutes: 60,
+            valueMinutes: 70,
           },
           notification: {
             type: "CRITICAL_DIALOG",
@@ -177,9 +184,8 @@ export const sampleRecipe: Recipe = {
     },
     // Step 4: Cooling
     {
-      stepId: "STEP_HEAT_WATER",
-      name: "Heating Water",
-      durationMinutes: 0,
+      stepId: "STEP_COOLING_WATER",
+      name: "Cooling Water",
       events: [
         {
           eventId: "EVT_COOLING_COMPLETE",

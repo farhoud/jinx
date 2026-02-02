@@ -67,7 +67,6 @@ export const eventSchema = z.object({
 export const stepSchema = z.object({
   stepId: z.string().min(1).max(50),
   name: z.string().min(1).max(100),
-  durationMinutes: z.number().min(0).max(1440),
   events: z.array(eventSchema).max(10),
 })
 

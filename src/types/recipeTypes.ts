@@ -1,7 +1,6 @@
 interface Step {
   stepId: string
   name: string
-  durationMinutes: number
   events: Event[]
 }
 
